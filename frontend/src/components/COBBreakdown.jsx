@@ -15,6 +15,16 @@ export default function COBBreakdown({ claim }) {
         <div><small>Secondary payment (mock)</small><b>{formatCurrency(calculation.secondaryPayment)}</b></div>
         <div><small>Patient responsibility (mock)</small><b>{formatCurrency(calculation.patientResponsibility)}</b></div>
       </div>
+      {calculation.reconciliation && <div className={`reconciliation ${calculation.reconciliation.balanced ? 'balanced' : 'unbalanced'}`}>
+        <b>{calculation.reconciliation.balanced ? 'Payments reconcile' : 'Calculation warning'}</b>
+        <span>{formatCurrency(calculation.reconciliation.totalPayments)} total payments / {formatCurrency(calculation.reconciliation.billedAmount)} billed</span>
+        <small>Primary + secondary + patient responsibility = billed amount</small>
+        {calculation.reconciliation.warning && <small>{calculation.reconciliation.warning}</small>}
+      </div>}
+      {calculation.expectedReconciliation && !calculation.expectedReconciliation.balanced && <div className="warning">
+        External figures total {formatCurrency(calculation.expectedReconciliation.totalPayments)} against {formatCurrency(calculation.expectedReconciliation.billedAmount)} billed.
+        {calculation.expectedReconciliation.warning}
+      </div>}
       {calculation.itemization && <p className="muted">
         Primary deductible {formatCurrency(calculation.itemization.primaryDeductible)}; primary coinsurance {formatCurrency(calculation.itemization.primaryCoinsurance)}.
         Secondary deductible {formatCurrency(calculation.itemization.secondaryDeductible)}; secondary coinsurance {formatCurrency(calculation.itemization.secondaryCoinsurance)}.
