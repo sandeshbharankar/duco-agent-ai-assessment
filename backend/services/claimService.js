@@ -1,8 +1,41 @@
 const { finiteMoney } = require('../utils/validators');
 
+function moneyInMinorUnits(value) {
+  return value !== null && value !== undefined && value !== ''
+    && finiteMoney(value)
+    ? Math.round(Number(value) * 100)
+    : null;
+}
+
+function validatePaymentReconciliation({ billedAmount, primaryPayment, secondaryPayment, patientResponsibility }) {
+  const billedMinor = moneyInMinorUnits(billedAmount);
+  const primaryMinor = moneyInMinorUnits(primaryPayment);
+  const secondaryMinor = moneyInMinorUnits(secondaryPayment);
+  const patientMinor = moneyInMinorUnits(patientResponsibility);
+  if ([billedMinor, primaryMinor, secondaryMinor, patientMinor].some((amount) => amount === null)) {
+    return {
+      balanced: false,
+      billedAmount: billedMinor === null ? null : billedMinor / 100,
+      totalPayments: null,
+      difference: null,
+      warning: 'Payment reconciliation requires non-negative billed, primary, secondary, and patient amounts.'
+    };
+  }
+  const totalMinor = primaryMinor + secondaryMinor + patientMinor;
+  const differenceMinor = billedMinor - totalMinor;
+  const balanced = differenceMinor === 0;
+  return {
+    balanced,
+    billedAmount: billedMinor / 100,
+    totalPayments: totalMinor / 100,
+    difference: differenceMinor / 100,
+    warning: balanced ? null : 'Primary payment, secondary payment, and patient responsibility do not equal the billed amount.'
+  };
+}
+
 function calculateClaim({ billedAmount, cob, expectedPayments }) {
   if (!finiteMoney(billedAmount)) throw Object.assign(new Error('A non-negative billed amount is required.'), { status: 400, expose: true });
-  const billed = Number(billedAmount);
+  const billed = Math.round(Number(billedAmount) * 100) / 100;
   if (!cob || cob.status !== 'illustrative' || !cob.primary || !cob.secondary) {
     return {
       billedAmount: billed,
@@ -18,31 +51,33 @@ function calculateClaim({ billedAmount, cob, expectedPayments }) {
   const primaryAllowed = billed;
   const primaryDeductible = Math.min(primaryAllowed, cob.primary.deductible);
   const primaryCoinsurance = (primaryAllowed - primaryDeductible) * cob.primary.coinsurance;
-  const primaryPayment = Math.round(primaryAllowed - primaryDeductible - primaryCoinsurance);
+  const primaryPayment = Math.round((primaryAllowed - primaryDeductible - primaryCoinsurance) * 100) / 100;
 
   const secondaryRemaining = Math.max(0, billed - primaryPayment);
   const secondaryAllowed = secondaryRemaining;
   const secondaryDeductible = Math.min(secondaryAllowed, cob.secondary.deductible);
   const secondaryCoinsurance = (secondaryAllowed - secondaryDeductible) * cob.secondary.coinsurance;
-  const secondaryPayment = Math.round(secondaryAllowed - secondaryDeductible - secondaryCoinsurance);
-  const patientResponsibility = Math.round(billed - primaryPayment - secondaryPayment);
+  const secondaryPayment = Math.round((secondaryAllowed - secondaryDeductible - secondaryCoinsurance) * 100) / 100;
+  const patientResponsibility = Math.round((billed - primaryPayment - secondaryPayment) * 100) / 100;
   const warnings = ['Illustrative mock amounts only; this is not insurer approval, actual coverage, or a payment guarantee.'];
-  const externalExpected = expectedPayments && [
-    expectedPayments.primaryPayment,
-    expectedPayments.secondaryPayment,
-    expectedPayments.patientResponsibility
-  ].every(finiteMoney);
-  if (externalExpected && (
-    expectedPayments.primaryPayment + expectedPayments.secondaryPayment + expectedPayments.patientResponsibility !== billed
-    || expectedPayments.primaryPayment !== primaryPayment
-    || expectedPayments.secondaryPayment !== secondaryPayment
-    || expectedPayments.patientResponsibility !== patientResponsibility
-  )) {
+  const expectedReconciliation = expectedPayments
+    ? validatePaymentReconciliation({ ...expectedPayments, billedAmount: billed })
+    : null;
+  const expectedPaymentsMatch = expectedPayments
+    && moneyInMinorUnits(expectedPayments.primaryPayment) === moneyInMinorUnits(primaryPayment)
+    && moneyInMinorUnits(expectedPayments.secondaryPayment) === moneyInMinorUnits(secondaryPayment)
+    && moneyInMinorUnits(expectedPayments.patientResponsibility) === moneyInMinorUnits(patientResponsibility);
+  if (expectedPayments && (!expectedReconciliation.balanced || !expectedPaymentsMatch)) {
     warnings.push('Externally expected payment figures conflict with the balanced illustrative calculation; review the arithmetic before relying on them.');
   }
 
-  const balanced = primaryPayment + secondaryPayment + patientResponsibility === billed;
-  if (!balanced) {
+  const reconciliation = validatePaymentReconciliation({
+    billedAmount: billed,
+    primaryPayment,
+    secondaryPayment,
+    patientResponsibility
+  });
+  if (!reconciliation.balanced) {
     return {
       billedAmount: billed,
       primaryPayment: null,
@@ -50,7 +85,9 @@ function calculateClaim({ billedAmount, cob, expectedPayments }) {
       patientResponsibility: null,
       status: 'calculation_warning',
       assumptions: [],
-      warnings: [...warnings, 'The payment totals do not balance to the billed amount, so no itemized payment totals are displayed.']
+      reconciliation,
+      expectedReconciliation,
+      warnings: [...warnings, reconciliation.warning, 'No itemized payment totals are displayed until the calculation is reconciled.']
     };
   }
   return {
@@ -58,6 +95,8 @@ function calculateClaim({ billedAmount, cob, expectedPayments }) {
     primaryPayment,
     secondaryPayment,
     patientResponsibility,
+    reconciliation,
+    expectedReconciliation,
     itemization: {
       primaryDeductible,
       primaryCoinsurance: Math.round(primaryCoinsurance),
@@ -74,4 +113,4 @@ function calculateClaim({ billedAmount, cob, expectedPayments }) {
   };
 }
 
-module.exports = { calculateClaim };
+module.exports = { calculateClaim, validatePaymentReconciliation };
