@@ -1,1 +1,1 @@
-export default function LoadingState() { return <div className="loading"><i></i><p>Extracting documents, applying deterministic rules, and preparing results…</p></div>; }
+export default function LoadingState() { return <div className="loading" role="status" aria-live="polite"><i aria-hidden="true"></i><p>Extracting documents, applying deterministic rules, and preparing results…</p></div>; }
