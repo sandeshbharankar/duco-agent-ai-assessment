@@ -1,6 +1,14 @@
 const { determineCOB } = require('../services/cobService'); const { calculateClaim, validatePaymentReconciliation } = require('../services/claimService'); const { executeTool } = require('../utils/executeTool');
 test('does not fabricate payer order with incomplete COB facts', () => { const cob = determineCOB('Priya'); expect(cob.status).toBe('unverified'); expect(cob.primary).toBeNull(); });
-test('does not calculate payments when COB is unverified', () => { const result = calculateClaim({ billedAmount: 30000, cob: determineCOB('Priya') }); expect(result.patientResponsibility).toBeNull(); expect(result.status).toBe('unverified'); });
+test('does not calculate payments when COB is unverified', () => {
+  const result = calculateClaim({ billedAmount: 30000, cob: determineCOB('Priya') });
+  expect(result).toMatchObject({
+    primaryPayment: null,
+    secondaryPayment: null,
+    patientResponsibility: null,
+    status: 'unverified'
+  });
+});
 test.each([
   ['Priya', 30000, { primaryPolicyId: 'PLAN-A', secondaryPolicyId: 'PLAN-B' }, 16000, 0, 14000],
   ['Aarav', 450000, { primaryPolicyId: 'PLAN-B', secondaryPolicyId: 'PLAN-A' }, 326250, 91000, 32750]
@@ -42,6 +50,23 @@ test('rejects missing or negative amounts in payment reconciliation', () => {
     secondaryPayment: 0,
     patientResponsibility: -10
   }).balanced).toBe(false);
+});
+test('returns a warning and hides payment amounts when calculation data cannot reconcile', () => {
+  const cob = determineCOB('Priya', {
+    mockCobOrder: { primaryPolicyId: 'PLAN-A', secondaryPolicyId: 'PLAN-B' },
+    coverageConfirmation: { policiesActive: true, effectiveDate: '01 Jan 2026' }
+  });
+  cob.primary.coinsurance = Number.NaN;
+
+  const result = calculateClaim({ billedAmount: 30000, cob });
+  expect(result).toMatchObject({
+    status: 'calculation_warning',
+    primaryPayment: null,
+    secondaryPayment: null,
+    patientResponsibility: null,
+    reconciliation: { balanced: false }
+  });
+  expect(result.warnings.join(' ')).toMatch(/reconciliation requires non-negative/i);
 });
 test('reconciles currency amounts to the nearest paise', () => {
   expect(validatePaymentReconciliation({
