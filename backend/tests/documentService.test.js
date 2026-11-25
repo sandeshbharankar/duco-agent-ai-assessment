@@ -8,6 +8,16 @@ test('classifies a coordination request before its word estimate', () => {
   expect(classify('user_query.txt', 'Please coordinate benefits for Aarav surgery estimate.')).toBe('user_request');
 });
 
+test('preserves MRI classification when body text contains estimate-like terms', () => {
+  expect(classify('aarav_mri_report.pdf', 'MRI report: complete ACL tear; CPT 29888 is referenced.'))
+    .toBe('mri_report');
+});
+
+test('preserves physical-therapy invoice classification when body mentions an estimate', () => {
+  expect(classify('priya_pt_invoice.png', 'Physical therapy invoice; surgery estimate mentioned.'))
+    .toBe('physical_therapy_invoice');
+});
+
 test('extracts first name, treatment, totals, order, and coverage from an invoice', () => {
   const fields = extractKnownFields(
     'Patient: Priya Sen\nPhysical therapy for chronic back pain\n10 sessions\nTotal charges: INR 30,000\nStatus: unpaid\nPlan A PRIMARY; Plan B SECONDARY\nBoth policies active; coverage began 01 Jan 2026',

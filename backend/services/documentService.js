@@ -5,15 +5,15 @@ const { extractPdfText } = require('./pdfService');
 
 function classify(filename, text) {
   const file = filename.toLowerCase();
-  const source = `${filename} ${text}`.toLowerCase();
+  const source = text.toLowerCase();
   if (/user[_ -]?query|request/.test(file)) return 'user_request';
   if (/invoice/.test(file)) return 'physical_therapy_invoice';
+  if (/(^|[^a-z])mri([^a-z]|$)|radiology/.test(file)) return 'mri_report';
   if (/estimate|surgeon/.test(file)) return 'surgery_estimate';
-  if (/mri|radiology/.test(file)) return 'mri_report';
-  if (/\bcpt\s*\d{5}\b|total estimated amount|surgeon/.test(source)) return 'surgery_estimate';
   if (/invoice|physical therapy|physiotherapy/.test(source)) return 'physical_therapy_invoice';
-  if (/\bquery\b|coordination of benefits|preauthorization/.test(source)) return 'user_request';
   if (/\bmri\b|radiology|complete acl tear/.test(source)) return 'mri_report';
+  if (/\bquery\b|coordination of benefits|preauthorization/.test(source)) return 'user_request';
+  if (/\bcpt\s*\d{5}\b|total estimated amount|surgeon|surgery estimate/.test(source)) return 'surgery_estimate';
   return 'unknown';
 }
 
