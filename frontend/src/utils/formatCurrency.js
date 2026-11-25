@@ -1,1 +1,1 @@
-export const formatCurrency = (value) => value === null || value === undefined ? 'Unverified' : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value);
+export const formatCurrency = (value) => value === null || value === undefined ? 'Unverified' : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
