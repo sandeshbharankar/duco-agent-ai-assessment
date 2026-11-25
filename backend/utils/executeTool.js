@@ -1,0 +1,3 @@
+const { getPoliciesForPatient } = require('../mock-apis/insuranceAPI'); const { determineCOB } = require('../services/cobService'); const { calculateClaim } = require('../services/claimService'); const { validateToolArguments } = require('./validators');
+async function executeTool(name, args) { const error = validateToolArguments(name, args); if (error) throw new Error(error); if (name === 'getInsurancePolicy') return getPoliciesForPatient(args.patient); if (name === 'determineCOBOrder') return determineCOB(args.patient, args.facts); if (name === 'calculateClaim') return calculateClaim({ billedAmount: args.billedAmount, cob: determineCOB(args.patient, args.facts) }); throw new Error(`Tool not allowed: ${name}`); }
+module.exports = { executeTool };

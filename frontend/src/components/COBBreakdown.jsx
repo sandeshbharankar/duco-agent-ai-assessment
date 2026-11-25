@@ -1,0 +1,28 @@
+import { formatCurrency } from '../utils/formatCurrency';
+
+export default function COBBreakdown({ claim }) {
+  const { cob, calculation } = claim;
+  return <article className="card">
+    <div className="section-title">Coordination of Benefits</div>
+    <p><b>Status:</b> {cob.status} — {cob.rule}</p>
+    {cob.primary
+      ? <p>Primary: {cob.primary.name} · Secondary: {cob.secondary.name}</p>
+      : <p className="warning">No payer order is shown because supporting mock COB facts are missing.</p>}
+    {calculation && <>
+      <div className="metrics">
+        <div><small>Billed amount</small><b>{formatCurrency(calculation.billedAmount)}</b></div>
+        <div><small>Primary payment (mock)</small><b>{formatCurrency(calculation.primaryPayment)}</b></div>
+        <div><small>Secondary payment (mock)</small><b>{formatCurrency(calculation.secondaryPayment)}</b></div>
+        <div><small>Patient responsibility (mock)</small><b>{formatCurrency(calculation.patientResponsibility)}</b></div>
+      </div>
+      {calculation.itemization && <p className="muted">
+        Primary deductible {formatCurrency(calculation.itemization.primaryDeductible)}; primary coinsurance {formatCurrency(calculation.itemization.primaryCoinsurance)}.
+        Secondary deductible {formatCurrency(calculation.itemization.secondaryDeductible)}; secondary coinsurance {formatCurrency(calculation.itemization.secondaryCoinsurance)}.
+      </p>}
+      {calculation.assumptions?.map((assumption) => <p className="muted" key={assumption}>Assumption: {assumption}</p>)}
+      {calculation.warnings?.map((warning) => <p className="warning" key={warning}>{warning}</p>)}
+    </>}
+    {cob.missing.map((item) => <p className="muted" key={item}>• {item}</p>)}
+    {cob.warnings.map((warning) => <p className="warning" key={warning}>{warning}</p>)}
+  </article>;
+}

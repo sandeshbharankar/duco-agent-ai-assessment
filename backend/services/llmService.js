@@ -1,0 +1,5 @@
+const BASE = () => process.env.OLLAMA_BASE_URL || 'http://localhost:11434'; const MODEL = () => process.env.OLLAMA_MODEL || 'qwen3:4b';
+async function request(path, body, timeout = 45000) { const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeout); try { const response = await fetch(`${BASE()}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal }); if (!response.ok) throw new Error(`Ollama returned ${response.status}`); return response.json(); } finally { clearTimeout(timer); } }
+async function chat(messages, tools) { return request('/api/chat', { model: MODEL(), messages, tools, stream: false, options: { temperature: 0 } }); }
+async function health() { try { const data = await (await fetch(`${BASE()}/api/tags`, { signal: AbortSignal.timeout(3000) })).json(); return { available: true, model: MODEL(), modelAvailable: data.models?.some((m) => m.name === MODEL() || m.name.startsWith(`${MODEL()}:`)) || false }; } catch { return { available: false, model: MODEL(), modelAvailable: false }; } }
+module.exports = { chat, health };

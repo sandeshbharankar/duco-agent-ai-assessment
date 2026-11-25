@@ -1,0 +1,2 @@
+import { useState } from 'react'; import { analyzeDocuments } from '../services/api';
+export function useAnalysis() { const [result, setResult] = useState(null); const [loading, setLoading] = useState(false); const [error, setError] = useState(''); const analyze = async (files, query) => { setLoading(true); setError(''); try { setResult(await analyzeDocuments(files, query)); } catch (e) { setError(e.response?.data?.error || 'Analysis failed. Check the API and retry.'); } finally { setLoading(false); } }; return { result, loading, error, analyze }; }

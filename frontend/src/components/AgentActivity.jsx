@@ -1,0 +1,1 @@
+export default function AgentActivity({ events = [] }) { return <section className="card"><div className="section-title">Agent activity</div><ol className="timeline">{events.map((event, i) => <li key={i}><span className={event.status}></span><div><b>{event.label}</b><small>{event.detail || event.status}</small></div></li>)}</ol></section>; }
